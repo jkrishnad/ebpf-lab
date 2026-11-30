@@ -2,6 +2,8 @@
 
 Small eBPF programs written in Rust with [Aya](https://aya-rs.dev). One idea per project, each one adds something new.
 
+What I learned along the way is in [NOTES.md](NOTES.md).
+
 ## Projects
 
 - **[xdp-count](xdp-count)**. Counts incoming packets as total, TCP and UDP. Uses `PerCpuArray`.
