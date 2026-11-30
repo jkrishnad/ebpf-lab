@@ -1,0 +1,17 @@
+[package]
+name = "tp-votor-wait-ebpf"
+version = "0.1.0"
+edition.workspace = true
+
+[dependencies]
+tp-votor-wait-common = { path = "../tp-votor-wait-common" }
+
+aya-ebpf = { workspace = true }
+aya-log-ebpf = { workspace = true }
+
+[build-dependencies]
+which = { workspace = true }
+
+[[bin]]
+name = "tp-votor-wait"
+path = "src/main.rs"
