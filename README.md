@@ -7,14 +7,15 @@ Small eBPF programs written in Rust with [Aya](https://aya-rs.dev). One idea per
 - **[xdp-count](xdp-count)**. Counts incoming packets as total, TCP and UDP. Uses `PerCpuArray`.
 - **[xdp-ipcount](xdp-ipcount)**. Live top 10 of the IPs sending to this machine. Uses `LruHashMap`.
 - **[tpu-guard](tpu-guard)**. Rate limits each IP on one UDP port with a token bucket, drops the excess in XDP and reports every drop. Uses `LruHashMap`, `RingBuf` and `XDP_DROP`.
+- **[tp-votor-wait](tp-votor-wait)**. Shows how long each Alpenglow vote thread (`solVotor*`) waits for a CPU and how much CPU it uses. Uses two tracepoints (`sched_wakeup`, `sched_switch`) and `LruHashMap`.
 
 ## Running
 
 Everything runs inside a Linux VM ([Lima](https://lima-vm.io), VM name `ebpf-dev`). Inside a project folder:
 
 ```shell
-make run              # build and attach to lo
-make run IFACE=eth0   # attach to another interface
+make run              # build and run (XDP projects attach to lo)
+make run IFACE=eth0   # XDP projects: attach to another interface
 ```
 
 `make` works both from the Mac (it goes into the VM) and from a shell inside the VM.

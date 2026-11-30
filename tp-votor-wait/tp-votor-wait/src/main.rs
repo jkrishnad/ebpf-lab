@@ -1,7 +1,8 @@
-use aya::programs::TracePoint;
+use aya::{maps::HashMap, programs::TracePoint};
 #[rustfmt::skip]
 use log::{debug, warn};
 use tokio::signal;
+use tp_votor_wait_common::{ThreadName, WaitState};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -49,13 +50,66 @@ async fn main() -> anyhow::Result<()> {
             });
         }
     }
-    let program: &mut TracePoint = ebpf.program_mut("tp_votor_wait").unwrap().try_into()?;
+    let program: &mut TracePoint = ebpf.program_mut("sched_wakeup").unwrap().try_into()?;
     program.load()?;
-    program.attach("sched", "sched_switch")?;
+    program.attach("sched", "sched_wakeup")?;
+
+    let p: &mut TracePoint = ebpf.program_mut("sched_switch").unwrap().try_into()?;
+    p.load()?;
+    p.attach("sched", "sched_switch")?;
+
+    let prefix = std::env::args()
+        .nth(1)
+        .unwrap_or_else(|| "solVotor".to_string());
+
+    // we remove entries after each print
+    let mut stats: HashMap<_, ThreadName, WaitState> =
+        HashMap::try_from(ebpf.map_mut("STATS").unwrap())?;
+
+    // tick() changes the ticker
+    let mut ticker = tokio::time::interval(tokio::time::Duration::from_secs(1));
 
     let ctrl_c = signal::ctrl_c();
-    println!("Waiting for Ctrl-C...");
-    ctrl_c.await?;
+    println!("Watching threads starting with '{prefix}'. Ctrl-C to quit.");
+    tokio::pin!(ctrl_c);
+
+    loop {
+        tokio::select! {
+            _ = ticker.tick() => {
+                // everything the kernel collected since the last tick
+                let rows: Vec<(ThreadName, WaitState)> =
+                    stats.iter().filter_map(Result::ok).collect();
+
+                println!("--- last 1s ---");
+                for (key, s) in &rows {
+                    // 16 raw name bytes to text, cut at the first 0 byte
+                    let end = key.name.iter().position(|&b| b == 0).unwrap_or(16);
+                    let name = String::from_utf8_lossy(&key.name[..end]);
+                    if !name.starts_with(&prefix) || (s.runs == 0 && s.total_run_ns == 0) {
+                        continue;
+                    }
+                    // runs can be 0 when we only saw it leave the CPU this second
+                    let avg_wait_us = if s.runs > 0 { s.total_wait_ns / s.runs / 1_000 } else { 0 };
+                    println!(
+                        "{:<16} cpu {:>7} µs   runs {:>6}   avg wait {:>6} µs   max wait {:>7} µs",
+                        name,
+                        s.total_run_ns / 1_000,
+                        s.runs,
+                        avg_wait_us,
+                        s.max_wait_ns / 1_000
+                    );
+                }
+
+                // start fresh so the next print covers only the next second
+                for (key, _) in rows {
+                    let _ = stats.remove(&key);
+                }
+            }
+            _ = &mut ctrl_c => {
+                break;
+            }
+        }
+    }
     println!("Exiting...");
 
     Ok(())

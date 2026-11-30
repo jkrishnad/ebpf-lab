@@ -20,6 +20,7 @@ tokio = { workspace = true, features = [
     "rt-multi-thread",
     "net",
     "signal",
+    "time"
 ] }
 [build-dependencies]
 anyhow = { workspace = true }
@@ -37,7 +38,6 @@ cargo_metadata = { workspace = true }
 # Finally note that *any* usage of `artifact = ...` in *any* Cargo.toml in the workspace breaks
 # workflows with stable cargo; stable cargo outright refuses to load manifests that use unstable
 # features.
-tp-votor-wait-ebpf = { path = "../tp-votor-wait-ebpf" }
 
 [[bin]]
 name = "tp-votor-wait"
